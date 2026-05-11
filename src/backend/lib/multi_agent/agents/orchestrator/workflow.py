@@ -1,12 +1,20 @@
 from __future__ import annotations
 
+from functools import partial
+
 from core.config import settings
 from lib.llm.llm_client_open_router import LLMClient
 from lib.multi_agent.graph import build_graph
+from lib.multi_agent.agent_registry import AgentRegistry, AgentDefinition
 from lib.multi_agent.tools.asana import AsanaTool
 from lib.multi_agent.tools.habr import HabrTool
 from lib.multi_agent.tools.retriever import RetrieverTool
 from lib.multi_agent.tools.memory import MemoryTool
+from lib.multi_agent.agents.iterative_retrieval_agent.retrieval import iterative_retrieval_node
+from lib.multi_agent.agents.planner_agent.planner import planner_node
+from lib.multi_agent.agents.verifier_agent.verifier import verifier_node
+from lib.multi_agent.agents.writer_agent.writer import writer_node
+from lib.multi_agent.agents.change_agent.change import execution_node
 from lib.observability.langfuse_utils import (
     observe,
     anonymize_user_id,
@@ -64,13 +72,62 @@ class RAGWorkflow:
         self.habr_tool = HabrTool()
         self.memory_tool = MemoryTool(redis_metadata)
 
+        registry = self._build_registry()
+
         self.graph = build_graph(
+            registry=registry,
             llm=self.llm,
             retriever_tool=self.retriever_tool,
             asana_tool=self.asana_tool,
             habr_tool=self.habr_tool,
             memory_tool=self.memory_tool,
         )
+
+    def _build_registry(self) -> AgentRegistry:
+        registry = AgentRegistry()
+
+        plan = lambda s: s.get("plan") or {}
+        iteration = lambda s: s.get("iteration", 0)
+        max_iter = lambda s: s.get("max_iterations", settings.max_cycle_steps)
+
+        registry.register(AgentDefinition(
+            name="planner_agent",
+            node_fn=partial(planner_node, llm=self.llm),
+            routing_condition=lambda s: not s.get("plan") or s.get("next_agent") == "planner_agent",
+        ))
+
+        registry.register(AgentDefinition(
+            name="retrieval_agent",
+            node_fn=partial(
+                iterative_retrieval_node,
+                retriever_tool=self.retriever_tool,
+                asana_tool=self.asana_tool,
+                habr_tool=self.habr_tool,
+                llm=self.llm
+            ),
+            routing_condition=lambda s: bool(plan(s).get("steps")) and iteration(s) < max_iter(s),
+        ))
+
+        registry.register(AgentDefinition(
+            name="execution_agent",
+            node_fn=partial(execution_node, asana_tool=self.asana_tool),
+            routing_condition=lambda s: bool(plan(s).get("execution_steps")),
+        ))
+
+        registry.register(AgentDefinition(
+            name="verifier_agent",
+            node_fn=partial(verifier_node, llm=self.llm),
+            routing_condition=lambda s: True,
+        ))
+
+        registry.register(AgentDefinition(
+            name="writer_agent",
+            node_fn=partial(writer_node, llm=self.llm),
+            routing_condition=lambda s: iteration(s) >= max_iter(s) or s.get("next_agent") == "writer_agent",
+            successor="memory_write_agent",
+        ))
+
+        return registry
 
     @observe(as_type="trace")
     async def run(
