@@ -68,7 +68,6 @@ def generate_question(text: str) -> tuple[str, str]:
         return llm_res["question"], llm_res["answer"]
 
     except Exception as e:
-        print(f"Error while generating QA: {e}")
         return "", ""
 
 
@@ -150,8 +149,6 @@ def main():
 
         with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
             json.dump(dataset, f, ensure_ascii=False, indent=4)
-
-    print(f"Saved {len(dataset)} samples to {OUTPUT_PATH}")
 
 
 if __name__ == "__main__":

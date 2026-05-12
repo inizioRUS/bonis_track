@@ -123,9 +123,6 @@ async def ask(
         )
 
     except Exception as exc:
-        tb = traceback.format_exc()
-        print(tb)
-        print(exc)
         raise HTTPException(
             status_code=500,
             detail=f"workflow_error: {type(exc).__name__}",
@@ -163,9 +160,6 @@ async def set_asana_key(
     except HTTPException:
         raise
     except Exception as exc:
-        tb = traceback.format_exc()
-        print(tb)
-        print(exc)
         raise HTTPException(
             status_code=500,
             detail=f"setasana_error: {type(exc).__name__}",
@@ -201,9 +195,6 @@ async def clear_chat(
         )
 
     except Exception as exc:
-        tb = traceback.format_exc()
-        print(tb)
-        print(exc)
         raise HTTPException(
             status_code=500,
             detail=f"clearchat_error: {type(exc).__name__}",
