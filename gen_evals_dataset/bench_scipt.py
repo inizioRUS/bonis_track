@@ -370,8 +370,6 @@ async def main() -> None:
             total=len(tasks),
         )
 
-        print(rows)
-
 
 if __name__ == "__main__":
     asyncio.run(main())

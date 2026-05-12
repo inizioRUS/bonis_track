@@ -20,10 +20,7 @@ class MemoryTool:
     ) -> dict[str, Any]:
         try:
             await self.redis_client.upsert_metadata(session_id=session_id, user_id=user_id, payload=payload)
-            print("ok")
             return {"status": "ok"}
         except Exception as e:
-            print(e)
             tb = traceback.format_exc()
-            print(tb)
             return {"status": "error"}

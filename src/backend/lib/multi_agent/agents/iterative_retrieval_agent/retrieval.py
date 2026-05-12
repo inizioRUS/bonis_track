@@ -271,7 +271,6 @@ async def iterative_retrieval_node(
                         doc_id=arguments.get("doc_id"),
                     )
                 except Exception as e:
-                    print(f"Failed vector search with error {str(e)[:200]} change to bm25")
                     result = await retriever_tool.search(
                         query=query,
                         top_k=arguments.get("top_k"),
@@ -450,7 +449,7 @@ async def iterative_retrieval_node(
                         tags=trace_tags,
                     )
             except Exception as e:
-                print(e)
+                pass
     plan["steps"] = []
 
     execution_steps = plan.get("execution_steps", [])
